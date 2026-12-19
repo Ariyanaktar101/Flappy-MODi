@@ -13,6 +13,10 @@ const SOUND_FILES = {
   gameOver: './assets/sounds/game-over.wav',
   kiss: './assets/sounds/kiss-revive.wav',
   bgm: '/assets/sound/background.mp3',
+  passVoices: [
+    { key: 'hamba-hamba', url: './assets/sounds/hamba%20hamba.mpeg' },
+    { key: 'hello-friend', url: './assets/sounds/hello%20friend.mp3' },
+  ],
 };
 
 export class AudioManager {
@@ -28,6 +32,7 @@ export class AudioManager {
       highscore: null,
       gameOver: null,
       kiss: null,
+      passVoices: [],
     };
     this.loaded = false;
     this.loadingPromise = null;
@@ -35,6 +40,12 @@ export class AudioManager {
     this.lastFartAt = 0;
     this.activeFartVoices = 0;
     this.activeVoiceSources = new Set();
+
+    // Random obstacle-pass character voice SFX (hamba-hamba / hello-friend)
+    this.activePassVoiceSource = null;
+    this.activePassVoiceKey = null;
+    this.nextPassVoiceAllowedAt = 0;
+    this.passVoicePlayCount = 0;
 
     // Dedicated death sound state (prevents overlapping / duplicate playback)
     this.activeDeathSource = null;
@@ -151,6 +162,7 @@ export class AudioManager {
 
     if (this.settings.muted) {
       this.stopGameOverVoice();
+      this.stopPassVoice();
       if (this.bgmEl && !this.bgmEl.paused) {
         this.bgmEl.pause();
       }
@@ -254,7 +266,7 @@ export class AudioManager {
       }
     };
 
-    const [farts, death, click, score, highscore, gameOver, kiss] = await Promise.all([
+    const [farts, death, click, score, highscore, gameOver, kiss, passVoices] = await Promise.all([
       Promise.all(SOUND_FILES.farts.map((u, i) => decodeUrl(u, `fart-${i + 1}`))),
       decodeUrl(SOUND_FILES.death, 'death-pop'),
       decodeUrl(SOUND_FILES.click, 'click'),
@@ -262,6 +274,12 @@ export class AudioManager {
       decodeUrl(SOUND_FILES.highscore, 'highscore'),
       decodeUrl(SOUND_FILES.gameOver, 'game-over'),
       decodeUrl(SOUND_FILES.kiss, 'kiss-revive'),
+      Promise.all(
+        SOUND_FILES.passVoices.map(async (item) => {
+          const buffer = await decodeUrl(item.url, item.key);
+          return buffer ? { key: item.key, buffer } : null;
+        }),
+      ),
     ]);
 
     this.buffers.farts = farts.filter(Boolean);
@@ -271,6 +289,7 @@ export class AudioManager {
     this.buffers.highscore = highscore;
     this.buffers.gameOver = gameOver;
     this.buffers.kiss = kiss;
+    this.buffers.passVoices = passVoices.filter(Boolean);
     this.loaded = true;
   }
 
@@ -328,6 +347,8 @@ export class AudioManager {
     this.deathPlayedThisRun = false;
     this.stopDeathSound();
     this.stopGameOverVoice();
+    this.stopPassVoice();
+    this.nextPassVoiceAllowedAt = 0;
     this.resetAndPlayBgm();
   }
 
@@ -335,6 +356,7 @@ export class AudioManager {
     this.deathPlayedThisRun = false;
     this.stopDeathSound();
     this.stopGameOverVoice();
+    this.stopPassVoice();
     this.stopBgmReset();
   }
 
@@ -353,6 +375,7 @@ export class AudioManager {
     // Requirement: immediately stop BGM and play death sound exactly once (no overlap)
     this.stopBgmReset();
     this.stopGameOverVoice();
+    this.stopPassVoice();
     if (this.deathPlayedThisRun) return false;
     this.deathPlayedThisRun = true;
     this.deathToken += 1;
@@ -649,6 +672,54 @@ export class AudioManager {
     if (this.buffers.score) {
       this._playBuffer(this.buffers.score, 0.55 * this.settings.sfxVolume, 0.97 + Math.random() * 0.06);
     }
+    this.maybePlayPassVoice();
+  }
+
+  maybePlayPassVoice({ force = false } = {}) {
+    if (!this._canPlaySfx() || !this._canPlayWebAudio()) return false;
+    // Never trigger during death, death-video, revive, or game over
+    if (!this.bgmWanted || this.deathPlayedThisRun || this.isDeathPlaying) return false;
+    const list = this.buffers.passVoices;
+    if (!list || list.length === 0) return false;
+    // Never play both voice sounds simultaneously or create duplicate overlapping instances
+    if (this.activePassVoiceSource) return false;
+
+    const now = performance.now();
+    if (!force) {
+      if (now < this.nextPassVoiceAllowedAt) return false;
+      // ~30% chance (within 25-35% target) per successfully passed obstacle
+      if (Math.random() > 0.3) return false;
+    }
+
+    const pick = list[Math.floor(Math.random() * list.length)];
+    // Volume ~70% (within 65-75% target), respecting sfxVolume & mute
+    const src = this._playBuffer(pick.buffer, 0.7 * this.settings.sfxVolume, 1.0);
+    if (!src) return false;
+
+    this.activePassVoiceSource = src;
+    this.activePassVoiceKey = pick.key;
+    this.passVoicePlayCount += 1;
+    // Random 5-9 second cooldown between voice sounds
+    this.nextPassVoiceAllowedAt = now + (5000 + Math.random() * 4000);
+    src.onended = () => {
+      if (this.activePassVoiceSource === src) {
+        this.activePassVoiceSource = null;
+        this.activePassVoiceKey = null;
+      }
+    };
+    return true;
+  }
+
+  stopPassVoice() {
+    if (this.activePassVoiceSource) {
+      try {
+        this.activePassVoiceSource.stop();
+      } catch {
+        // Already ended
+      }
+      this.activePassVoiceSource = null;
+      this.activePassVoiceKey = null;
+    }
   }
 
   playHighScore() {
@@ -689,6 +760,7 @@ export class AudioManager {
     this.deathPlayedThisRun = false;
     this.stopDeathSound();
     this.stopGameOverVoice();
+    this.stopPassVoice();
     this.resumeBgm();
   }
 
@@ -758,6 +830,10 @@ export class AudioManager {
       sfxErrors: [...this.sfxErrors],
       audioContextState: this.ctx?.state || 'uninitialized',
       preloadComplete: this.loaded,
+      passVoicesLoaded: this.buffers.passVoices.map((v) => v.key),
+      passVoicePlaying: Boolean(this.activePassVoiceSource),
+      activePassVoiceKey: this.activePassVoiceKey,
+      passVoicePlayCount: this.passVoicePlayCount,
     };
   }
 }
