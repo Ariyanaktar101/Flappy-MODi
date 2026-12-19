@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.DS_Store
+*.log
+.vite/
+Thumbs.db
+# Keep canonical assets under public/assets/; ignore loose root copy & duplicate .mp3.mp3 files
+/death-video.mp4
+public/assets/sounds/*.mp3.mp3

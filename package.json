@@ -1,0 +1,18 @@
+{
+  "name": "flappy-modi",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "dev": "vite --port 5173 --host",
+    "build": "vite build",
+    "preview": "vite preview --port 4173"
+  },
+  "keywords": ["flappy-modi", "game", "arcade", "canvas"],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "devDependencies": {
+    "vite": "^8.4.4"
+  }
+}

@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="description" content="FLAPPY MODI — Fly High... with Fart! A hilarious retro pixel-art political meme arcade game." />
+    <meta name="theme-color" content="#2a86ee" />
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232a86ee'/%3E%3Ccircle cx='32' cy='32' r='22' fill='%23ffd43b' stroke='%2313213e' stroke-width='5'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-family='Arial Black' font-size='26' fill='%2313213e'%3EM%3C/text%3E%3C/svg%3E" />
+    <title>FLAPPY MODI — Fly High... with Fart!</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Bungee&family=Fredoka:wght@600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body>
+    <main id="game-shell" class="game-shell" aria-label="Flappy Modi Arcade Game">
+      <!-- Live 2D Arcade Canvas -->
+      <canvas id="game-canvas" aria-label="Flappy Modi gameplay screen"></canvas>
+
+      <!-- ================= START SCREEN OVERLAY ================= -->
+      <section id="start-screen" class="overlay start-screen" aria-label="Start Menu">
+        <button type="button" id="btn-start-sound" class="hud-icon-btn start-sound-btn" aria-label="Mute or unmute audio" title="Mute / Unmute (M)">
+          <svg id="start-icon-sound-on" viewBox="0 0 24 24" class="icon-fill" aria-hidden="true">
+            <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 7.97v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z" />
+          </svg>
+          <svg id="start-icon-sound-off" viewBox="0 0 24 24" class="icon-fill hidden" aria-hidden="true">
+            <path d="M16.5 12A4.5 4.5 0 0 0 14 7.97v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51A8.8 8.8 0 0 0 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3 3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06a8.99 8.99 0 0 0 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4 9.91 6.09 12 8.18V4z" />
+          </svg>
+        </button>
+
+        <div class="start-top">
+          <div class="logo-stack" aria-label="Flappy Modi">
+            <span class="logo-flappy">FLAPPY</span>
+            <span class="logo-modi">MODI</span>
+          </div>
+          <p class="subtitle">Fly High... with <span class="subtitle-accent">Fart!</span></p>
+        </div>
+
+        <!-- Center open intentionally so live animated Modi & Parliament shine through -->
+        <div class="start-spacer" aria-hidden="true"></div>
+
+        <div class="start-bottom">
+          <div class="start-best-pill" id="start-best-pill">
+            <svg viewBox="0 0 24 24" class="icon-crown" aria-hidden="true">
+              <path d="M3 18h18l-1.5-10-4.5 4L12 5l-3 7-4.5-4L3 18zm1 2h16v2H4v-2z" />
+            </svg>
+            <span>Best: <strong id="start-best-value">0</strong></span>
+            <span class="diff-chip" id="start-diff-chip">NORMAL</span>
+          </div>
+
+          <button type="button" id="btn-play" class="btn-arcade btn-yellow btn-play" autofocus>
+            <svg viewBox="0 0 24 24" class="icon-fill" aria-hidden="true">
+              <path d="M7 4.5v15l12.5-7.5L7 4.5z" />
+            </svg>
+            <span>PLAY</span>
+          </button>
+
+          <nav class="menu-row" aria-label="Game menu">
+            <button type="button" id="btn-leaderboard" class="btn-navy-pill">
+              <svg viewBox="0 0 24 24" class="icon-stroke" aria-hidden="true">
+                <path d="M6 4h12v5a6 6 0 0 1-12 0V4zM6 6H3v2a3 3 0 0 0 3 3M18 6h3v2a3 3 0 0 1-3 3M12 15v4M8 19h8" />
+              </svg>
+              <span>Leaderboard</span>
+            </button>
+            <button type="button" id="btn-settings" class="btn-navy-pill">
+              <svg viewBox="0 0 24 24" class="icon-stroke" aria-hidden="true">
+                <circle cx="12" cy="12" r="3" />
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z" />
+              </svg>
+              <span>Settings</span>
+            </button>
+            <button type="button" id="btn-fullscreen" class="btn-navy-pill">
+              <svg viewBox="0 0 24 24" class="icon-stroke" aria-hidden="true">
+                <path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5" />
+              </svg>
+              <span id="fullscreen-label">Fullscreen</span>
+            </button>
+          </nav>
+        </div>
+      </section>
+
+      <!-- ================= GAMEPLAY HUD ================= -->
+      <header id="hud" class="hud hidden" aria-label="Game status">
+        <div class="hud-scores">
+          <div class="hud-score-main">Score: <span id="hud-score">0</span></div>
+          <div class="hud-score-best">
+            <svg viewBox="0 0 24 24" class="icon-crown" aria-hidden="true">
+              <path d="M3 18h18l-1.5-10-4.5 4L12 5l-3 7-4.5-4L3 18zm1 2h16v2H4v-2z" />
+            </svg>
+            <span>Best: <span id="hud-best">0</span></span>
+          </div>
+        </div>
+
+        <div class="hud-controls">
+          <button type="button" id="btn-hud-sound" class="hud-icon-btn" aria-label="Toggle sound" title="Toggle sound">
+            <svg id="icon-sound-on" viewBox="0 0 24 24" class="icon-fill" aria-hidden="true">
+              <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 7.97v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z" />
+            </svg>
+            <svg id="icon-sound-off" viewBox="0 0 24 24" class="icon-fill hidden" aria-hidden="true">
+              <path d="M16.5 12A4.5 4.5 0 0 0 14 7.97v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51A8.8 8.8 0 0 0 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3 3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06a8.99 8.99 0 0 0 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4 9.91 6.09 12 8.18V4z" />
+            </svg>
+          </button>
+          <button type="button" id="btn-hud-pause" class="hud-icon-btn" aria-label="Pause game" title="Pause (P / Esc)">
+            <svg viewBox="0 0 24 24" class="icon-fill" aria-hidden="true">
+              <path d="M6 5h4v14H6zm8 0h4v14h-4z" />
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <div id="tap-hint" class="tap-hint hidden" aria-live="polite">
+        <span>SPACE / UP / TAP TO FLY</span>
+      </div>
+
+      <!-- ================= GAME OVER OVERLAY ================= -->
+      <section id="gameover-screen" class="overlay gameover-screen hidden" aria-label="Game Over">
+        <div class="gameover-top">
+          <h2 class="gameover-title">GAME OVER</h2>
+          <div class="speech-bubble" id="gameover-bubble">
+            <span>Lawre a bhogam!</span>
+          </div>
+        </div>
+
+        <!-- Middle stays clear so face-down defeated Modi + dizzy stars + peeking Rahul shine! -->
+        <div class="gameover-spacer" aria-hidden="true"></div>
+
+        <div class="gameover-bottom">
+          <p class="gameover-caption" id="gameover-caption">Parliament adjourned indefinitely!</p>
+
+          <div class="gameover-scores">
+            <div class="go-score-line">Score: <strong id="go-score">0</strong></div>
+            <div class="go-best-line">
+              <svg viewBox="0 0 24 24" class="icon-crown" aria-hidden="true">
+                <path d="M3 18h18l-1.5-10-4.5 4L12 5l-3 7-4.5-4L3 18zm1 2h16v2H4v-2z" />
+              </svg>
+              <span>Best: <strong id="go-best">0</strong></span>
+              <span id="go-new-best" class="new-best-tag hidden">NEW!</span>
+            </div>
+          </div>
+
+          <div class="gameover-actions">
+            <button type="button" id="btn-restart" class="btn-arcade btn-yellow btn-restart">
+              <svg viewBox="0 0 24 24" class="icon-stroke-bold" aria-hidden="true">
+                <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+                <path d="M3 3v5h5" />
+              </svg>
+              <span>RESTART</span>
+            </button>
+            <button type="button" id="btn-home" class="btn-navy-pill btn-home">
+              <svg viewBox="0 0 24 24" class="icon-fill" aria-hidden="true">
+                <path d="M12 3 3 10.5h2.5V20h5v-5.5h3V20h5v-9.5H21L12 3z" />
+              </svg>
+              <span>Home</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= DEATH VIDEO MODAL ================= -->
+      <dialog id="death-video-dialog" class="death-video-dialog" closedby="none" aria-label="Game over video clip">
+        <div class="death-video-frame">
+          <video
+            id="death-video"
+            class="death-video"
+            src="/assets/video/death-video.mp4"
+            playsinline
+            preload="auto"
+          ></video>
+        </div>
+      </dialog>
+
+      <!-- ================= NATIVE PAUSE DIALOG ================= -->
+      <dialog id="pause-dialog" class="arcade-dialog" closedby="closerequest" aria-labelledby="pause-title">
+        <h1 id="pause-title" class="dialog-title">PAUSED</h1>
+        <p class="dialog-sub">Take a quick chai break!</p>
+        <div class="dialog-actions-stack">
+          <button type="button" id="btn-resume" class="btn-arcade btn-yellow btn-full" autofocus>RESUME</button>
+          <button type="button" id="btn-pause-restart" class="btn-navy-pill btn-full">Restart Run</button>
+          <button type="button" id="btn-pause-settings" class="btn-navy-pill btn-full">Sound Settings</button>
+          <button type="button" id="btn-pause-home" class="btn-navy-pill btn-full">Back to Home</button>
+        </div>
+      </dialog>
+
+      <!-- ================= NATIVE SETTINGS DIALOG ================= -->
+      <dialog id="settings-dialog" class="arcade-dialog" closedby="any" aria-labelledby="settings-title">
+        <div class="dialog-header">
+          <h1 id="settings-title" class="dialog-title">SETTINGS</h1>
+          <form method="dialog">
+            <button type="submit" class="dialog-close" aria-label="Close settings">&times;</button>
+          </form>
+        </div>
+
+        <div class="settings-body">
+          <label class="field-row">
+            <span>Player Name</span>
+            <input type="text" id="input-player-name" maxlength="14" placeholder="PLAYER" autocomplete="off" />
+          </label>
+
+          <div class="field-block">
+            <span class="field-label">Difficulty</span>
+            <div class="diff-group" role="radiogroup" aria-label="Game difficulty">
+              <button type="button" class="diff-btn" data-diff="easy">Easy</button>
+              <button type="button" class="diff-btn active" data-diff="normal">Normal</button>
+              <button type="button" class="diff-btn" data-diff="pro">Pro</button>
+            </div>
+          </div>
+
+          <hr class="dialog-divider" />
+
+          <label class="toggle-row">
+            <span>Master Mute</span>
+            <input type="checkbox" id="chk-muted" />
+          </label>
+
+          <div class="slider-block">
+            <label class="toggle-row">
+              <span>Fart Sounds</span>
+              <input type="checkbox" id="chk-farts" />
+            </label>
+            <input type="range" id="rng-farts" min="0" max="1" step="0.05" aria-label="Fart sound volume" />
+          </div>
+
+          <div class="slider-block">
+            <label class="toggle-row">
+              <span>Arcade SFX (Pop / Click / Score)</span>
+              <input type="checkbox" id="chk-sfx" />
+            </label>
+            <input type="range" id="rng-sfx" min="0" max="1" step="0.05" aria-label="SFX volume" />
+          </div>
+
+          <label class="toggle-row">
+            <span>Game-Over Sound ("Lawre a bhogam!")</span>
+            <input type="checkbox" id="chk-voice" />
+          </label>
+
+          <label class="toggle-row">
+            <span>Browser Voice Reader (Optional)</span>
+            <input type="checkbox" id="chk-speech" />
+          </label>
+
+          <div class="slider-block">
+            <label class="toggle-row">
+              <span>Background Music</span>
+              <input type="checkbox" id="chk-bgm" />
+            </label>
+            <input type="range" id="rng-bgm" min="0" max="1" step="0.05" aria-label="Music volume" />
+          </div>
+
+          <div class="sound-test-row">
+            <button type="button" id="btn-test-fart" class="btn-chip">Test Fart</button>
+            <button type="button" id="btn-test-pop" class="btn-chip">Test Pop</button>
+            <button type="button" id="btn-test-voice" class="btn-chip">Test Over</button>
+          </div>
+        </div>
+
+        <form method="dialog" class="dialog-footer">
+          <button type="submit" class="btn-arcade btn-yellow btn-full">DONE</button>
+        </form>
+      </dialog>
+
+      <!-- ================= NATIVE LEADERBOARD DIALOG ================= -->
+      <dialog id="leaderboard-dialog" class="arcade-dialog" closedby="any" aria-labelledby="lb-title">
+        <div class="dialog-header">
+          <h1 id="lb-title" class="dialog-title">TOP FLYERS</h1>
+          <form method="dialog">
+            <button type="submit" class="dialog-close" aria-label="Close leaderboard">&times;</button>
+          </form>
+        </div>
+
+        <ol id="leaderboard-list" class="leaderboard-list"></ol>
+
+        <div class="dialog-footer-row">
+          <button type="button" id="btn-lb-reset" class="btn-chip btn-chip-danger">Reset Local</button>
+          <form method="dialog">
+            <button type="submit" class="btn-arcade btn-yellow">CLOSE</button>
+          </form>
+        </div>
+      </dialog>
+    </main>
+
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>
