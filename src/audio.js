@@ -11,6 +11,7 @@ const SOUND_FILES = {
   score: './assets/sounds/score.wav',
   highscore: './assets/sounds/highscore.wav',
   gameOver: './assets/sounds/game-over.wav',
+  kiss: './assets/sounds/kiss-revive.wav',
   bgm: '/assets/sound/background.mp3',
 };
 
@@ -26,6 +27,7 @@ export class AudioManager {
       score: null,
       highscore: null,
       gameOver: null,
+      kiss: null,
     };
     this.loaded = false;
     this.loadingPromise = null;
@@ -199,13 +201,14 @@ export class AudioManager {
       }
     };
 
-    const [farts, death, click, score, highscore, gameOver] = await Promise.all([
+    const [farts, death, click, score, highscore, gameOver, kiss] = await Promise.all([
       Promise.all(SOUND_FILES.farts.map((u, i) => decodeUrl(u, `fart-${i + 1}`))),
       decodeUrl(SOUND_FILES.death, 'death-pop'),
       decodeUrl(SOUND_FILES.click, 'click'),
       decodeUrl(SOUND_FILES.score, 'score'),
       decodeUrl(SOUND_FILES.highscore, 'highscore'),
       decodeUrl(SOUND_FILES.gameOver, 'game-over'),
+      decodeUrl(SOUND_FILES.kiss, 'kiss-revive'),
     ]);
 
     this.buffers.farts = farts.filter(Boolean);
@@ -214,6 +217,7 @@ export class AudioManager {
     this.buffers.score = score;
     this.buffers.highscore = highscore;
     this.buffers.gameOver = gameOver;
+    this.buffers.kiss = kiss;
     this.loaded = true;
   }
 
@@ -598,6 +602,40 @@ export class AudioManager {
     if (this.buffers.highscore) {
       this._playBuffer(this.buffers.highscore, 0.72 * this.settings.sfxVolume);
     }
+  }
+
+  playKissRevive() {
+    if (!this._canPlaySfx()) return false;
+    if (this.buffers.kiss && this._canPlayWebAudio()) {
+      return Boolean(this._playBuffer(this.buffers.kiss, Math.min(1.3, 0.95 * this.settings.sfxVolume), 1.0));
+    }
+    // Gentle romantic sparkle fallback chime
+    if (this._canPlayWebAudio()) {
+      const notes = [523.25, 659.25, 783.99, 1046.5];
+      notes.forEach((f, idx) => {
+        const now = this.ctx.currentTime + idx * 0.08;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(f, now);
+        gain.gain.setValueAtTime(0.18 * this.settings.sfxVolume, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+        osc.connect(gain);
+        gain.connect(this.masterGain);
+        osc.start(now);
+        osc.stop(now + 0.36);
+      });
+      return true;
+    }
+    return false;
+  }
+
+  onReviveResume() {
+    // Allow death sound & BGM again on the revived life
+    this.deathPlayedThisRun = false;
+    this.stopDeathSound();
+    this.stopGameOverVoice();
+    this.resumeBgm();
   }
 
   playGameOverVoice() {

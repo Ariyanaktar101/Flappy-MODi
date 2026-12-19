@@ -579,15 +579,21 @@ dialog.death-video-dialog {
   padding: 0;
   border: 4px solid var(--yellow);
   border-radius: 22px;
-  background: #070d1b;
+  background: #0b1429;
   box-shadow:
     0 0 0 4px #10172b,
-    0 24px 70px rgba(0, 0, 0, 0.85);
+    0 24px 70px rgba(0, 0, 0, 0.88);
   overflow: hidden;
-  width: min(92vw, 440px);
-  max-height: 82dvh;
+  /* +30% enlarged from 440px -> 572px while staying strictly responsive inside viewport */
+  width: min(94vw, 572px);
+  max-height: 92dvh;
   animation: videoPopIn 240ms cubic-bezier(0.2, 1.35, 0.4, 1);
   overscroll-behavior: contain;
+}
+
+dialog.death-video-dialog[open] {
+  display: flex;
+  flex-direction: column;
 }
 
 dialog.death-video-dialog:modal {
@@ -607,22 +613,313 @@ dialog.death-video-dialog::backdrop {
   justify-content: center;
   background: #000000;
   width: 100%;
-  height: 100%;
+  min-height: 0;
+  flex: 1;
 }
 
 .death-video {
   display: block;
   width: 100%;
-  max-height: 80dvh;
+  height: auto;
+  max-height: calc(92dvh - 58px);
   object-fit: contain;
-  border-radius: 18px;
   background: #000000;
   pointer-events: none;
+}
+
+.death-video-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  background: #101c38;
+  border-top: 2px solid rgba(255, 212, 59, 0.35);
+}
+
+.skip-hint-text {
+  font-family: var(--font-display);
+  font-size: clamp(0.76rem, 2.8vw, 0.94rem);
+  letter-spacing: 0.06em;
+  color: var(--yellow);
+  text-shadow: 0 2px 0 #070d1b;
+  white-space: nowrap;
+}
+
+.btn-skip-video {
+  padding: 7px 16px;
+  border-radius: 10px;
+  border: 2.5px solid #10172b;
+  background: linear-gradient(180deg, var(--yellow-top) 0%, var(--yellow) 55%, var(--orange) 100%);
+  color: var(--navy-deep);
+  font-family: var(--font-display);
+  font-size: 0.84rem;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+  box-shadow: 0 3px 0 #070d1b;
+  flex-shrink: 0;
+  transition: transform 80ms ease, filter 100ms ease;
+}
+
+.btn-skip-video:hover {
+  filter: brightness(1.06);
+}
+
+.btn-skip-video:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #070d1b;
+}
+
+@media (max-width: 440px) {
+  .death-video-footer {
+    padding: 8px 12px;
+  }
+  .skip-hint-text {
+    font-size: 0.72rem;
+  }
 }
 
 @keyframes videoPopIn {
   0% { transform: scale(0.72); opacity: 0; }
   100% { transform: scale(1); opacity: 1; }
+}
+
+/* ==================== MELONI LOVE REVIVE MODAL ==================== */
+dialog.meloni-revive-dialog {
+  position: fixed;
+  width: min(94vw, 440px);
+  max-height: 90dvh;
+  padding: 0;
+  border: 4px solid #ff5d9e;
+  border-radius: 26px;
+  background: radial-gradient(circle at 50% 25%, #5b1846 0%, #2a0e35 55%, #160a24 100%);
+  color: #ffffff;
+  overflow: hidden;
+  box-shadow:
+    0 0 0 4px #180924,
+    0 0 38px rgba(255, 77, 148, 0.55),
+    0 24px 65px rgba(0, 0, 0, 0.85);
+  animation: meloniEntrance 360ms cubic-bezier(0.2, 1.4, 0.4, 1);
+  overscroll-behavior: contain;
+}
+
+dialog.meloni-revive-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.meloni-revive-dialog::backdrop {
+  background: rgba(18, 4, 24, 0.84);
+  backdrop-filter: blur(7px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+@keyframes meloniEntrance {
+  0% { transform: scale(0.62) translateY(24px); opacity: 0; }
+  100% { transform: scale(1) translateY(0); opacity: 1; }
+}
+
+.hearts-bg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.float-heart {
+  position: absolute;
+  bottom: -24px;
+  font-size: 1.3rem;
+  opacity: 0.72;
+  animation: floatHeartUp 3.6s linear infinite;
+}
+
+.float-heart.h1 { left: 8%; animation-delay: 0s; animation-duration: 3.4s; font-size: 1.1rem; }
+.float-heart.h2 { left: 24%; animation-delay: 0.8s; animation-duration: 4.1s; font-size: 1.5rem; }
+.float-heart.h3 { left: 45%; animation-delay: 1.6s; animation-duration: 3.2s; font-size: 1.2rem; }
+.float-heart.h4 { left: 66%; animation-delay: 0.4s; animation-duration: 3.8s; font-size: 1.4rem; }
+.float-heart.h5 { left: 82%; animation-delay: 1.2s; animation-duration: 3.5s; font-size: 1.15rem; }
+.float-heart.h6 { left: 92%; animation-delay: 2.1s; animation-duration: 4.0s; font-size: 1.35rem; }
+
+@keyframes floatHeartUp {
+  0% { transform: translateY(0) scale(0.75) rotate(-8deg); opacity: 0; }
+  15% { opacity: 0.82; }
+  85% { opacity: 0.75; }
+  100% { transform: translateY(-420px) scale(1.22) rotate(12deg); opacity: 0; }
+}
+
+.meloni-card {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 20px 18px 20px;
+  gap: 12px;
+  text-align: center;
+}
+
+.meloni-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.2rem, 4.4vw, 1.55rem);
+  line-height: 1.12;
+  letter-spacing: 0.03em;
+  color: #ffe3f1;
+  text-shadow:
+    -2px -2px 0 #3a0b2c,
+    2px -2px 0 #3a0b2c,
+    -2px 2px 0 #3a0b2c,
+    2px 2px 0 #3a0b2c,
+    0 4px 12px rgba(255, 77, 148, 0.7);
+}
+
+.meloni-stage {
+  position: relative;
+  width: 100%;
+  height: clamp(205px, 34dvh, 250px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 18px;
+  background: radial-gradient(circle at 50% 55%, rgba(255, 110, 175, 0.34) 0%, rgba(255, 70, 140, 0.08) 65%, transparent 100%);
+  border: 2px solid rgba(255, 148, 198, 0.35);
+}
+
+.revive-meloni-img {
+  height: 96%;
+  width: auto;
+  max-width: 78%;
+  object-fit: contain;
+  filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.55));
+  transition: transform 380ms cubic-bezier(0.2, 1.35, 0.4, 1);
+  animation: meloniBounce 2.2s ease-in-out infinite;
+}
+
+@keyframes meloniBounce {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-5px) scale(1.02); }
+}
+
+.revive-modi-img {
+  position: absolute;
+  left: -135px;
+  bottom: 24px;
+  width: 120px;
+  height: auto;
+  opacity: 0;
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.5));
+  pointer-events: none;
+  z-index: 3;
+}
+
+.meloni-stage.kissing .revive-meloni-img {
+  animation: none;
+  transform: translateX(24px) rotate(-4deg) scale(1.04);
+}
+
+.meloni-stage.kissing .revive-modi-img {
+  opacity: 1;
+  animation: modiSmoochIn 650ms cubic-bezier(0.18, 1.25, 0.35, 1) forwards;
+}
+
+@keyframes modiSmoochIn {
+  0% { transform: translateX(0) rotate(-14deg) scale(0.88); opacity: 0; }
+  55% { transform: translateX(210px) rotate(6deg) scale(1.08); opacity: 1; }
+  100% { transform: translateX(202px) rotate(2deg) scale(1.02); opacity: 1; }
+}
+
+.meloni-heart-btn {
+  position: absolute;
+  right: 14px;
+  top: 12px;
+  width: 64px;
+  height: 64px;
+  border: none;
+  background: transparent;
+  font-size: 3.1rem;
+  line-height: 1;
+  cursor: pointer;
+  z-index: 4;
+  filter: drop-shadow(0 4px 12px rgba(255, 45, 118, 0.85));
+  animation: heartPulse 0.95s ease-in-out infinite;
+  transition: transform 100ms ease;
+}
+
+.meloni-heart-btn:hover {
+  transform: scale(1.18);
+}
+
+@keyframes heartPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.2); }
+}
+
+.kiss-burst {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  z-index: 6;
+  pointer-events: none;
+  animation: kissPop 520ms cubic-bezier(0.2, 1.5, 0.4, 1) both;
+}
+
+.kiss-emoji {
+  font-size: 4.1rem;
+  filter: drop-shadow(0 6px 16px rgba(255, 45, 118, 0.9));
+}
+
+.kiss-badge {
+  padding: 6px 16px;
+  border-radius: 999px;
+  border: 3px solid #180924;
+  background: linear-gradient(180deg, #ffe96b 0%, #ffcf2e 100%);
+  color: #180924;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  letter-spacing: 0.05em;
+  box-shadow: 0 4px 0 #180924;
+}
+
+@keyframes kissPop {
+  0% { transform: scale(0.3); opacity: 0; }
+  70% { transform: scale(1.12); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+.meloni-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+}
+
+.btn-pink {
+  width: 100%;
+  padding: 13px 20px;
+  font-size: clamp(1.05rem, 3.9vw, 1.25rem);
+  color: #ffffff;
+  border-color: #2b0822;
+  background: linear-gradient(180deg, #ff7ab5 0%, #ff3d87 52%, #d61c67 100%);
+  box-shadow:
+    0 5px 0 #2b0822,
+    0 10px 24px rgba(255, 61, 135, 0.45);
+}
+
+.btn-pink:active {
+  box-shadow: 0 2px 0 #2b0822;
+}
+
+.btn-decline {
+  min-width: 168px;
+  font-size: 0.92rem;
+  padding: 9px 18px;
 }
 
 /* ==================== NATIVE MODAL DIALOGS ==================== */

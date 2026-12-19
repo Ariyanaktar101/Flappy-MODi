@@ -63,6 +63,99 @@ const leaderboardDialog = document.getElementById('leaderboard-dialog');
 const leaderboardList = document.getElementById('leaderboard-list');
 const deathVideoDialog = document.getElementById('death-video-dialog');
 const deathVideoEl = document.getElementById('death-video');
+const btnSkipVideo = document.getElementById('btn-skip-video');
+
+// Meloni Love Revive elements & one-time state
+const meloniDialog = document.getElementById('meloni-revive-dialog');
+const meloniStage = document.getElementById('meloni-stage');
+const kissBurst = document.getElementById('kiss-burst');
+const btnMeloniHeart = document.getElementById('btn-meloni-heart');
+const btnKissRevive = document.getElementById('btn-kiss-revive');
+const btnReviveDecline = document.getElementById('btn-revive-decline');
+let reviveAnimating = false;
+let reviveTimer = null;
+
+function resetMeloniReviveUI() {
+  reviveAnimating = false;
+  if (reviveTimer) {
+    clearTimeout(reviveTimer);
+    reviveTimer = null;
+  }
+  meloniStage?.classList.remove('kissing');
+  kissBurst?.classList.add('hidden');
+  if (btnKissRevive) btnKissRevive.disabled = false;
+  if (btnMeloniHeart) btnMeloniHeart.disabled = false;
+  if (btnReviveDecline) btnReviveDecline.disabled = false;
+  if (meloniDialog?.open) {
+    meloniDialog.close();
+  }
+}
+
+function showMeloniReviveOffer() {
+  if (!meloniDialog || engine.reviveUsed) {
+    engine.completeGameOver();
+    return;
+  }
+  resetMeloniReviveUI();
+  engine.setReviveState();
+  meloniDialog.showModal();
+}
+
+function acceptMeloniRevive() {
+  if (reviveAnimating || engine.reviveUsed || !meloniDialog?.open) return;
+  reviveAnimating = true;
+  if (btnKissRevive) btnKissRevive.disabled = true;
+  if (btnMeloniHeart) btnMeloniHeart.disabled = true;
+  if (btnReviveDecline) btnReviveDecline.disabled = true;
+
+  // Trigger funny Modi-zooms-in-to-kiss-Meloni animation + romantic chime!
+  audio.unlock();
+  audio.playKissRevive();
+  meloniStage?.classList.add('kissing');
+  setTimeout(() => {
+    if (!reviveAnimating) return;
+    kissBurst?.classList.remove('hidden');
+  }, 360);
+
+  reviveTimer = setTimeout(() => {
+    reviveTimer = null;
+    resetMeloniReviveUI();
+    // Allow death video/sound again if Modi dies on his revived life
+    deathVideoPlayedThisRun = false;
+    deathVideoSkippedThisRun = false;
+    resetDeathVideo();
+    engine.revivePlayer();
+  }, 1150);
+}
+
+function declineMeloniRevive() {
+  if (reviveAnimating || !meloniDialog?.open) return;
+  audio.playClick();
+  resetMeloniReviveUI();
+  engine.completeGameOver();
+}
+
+btnMeloniHeart?.addEventListener('click', (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  acceptMeloniRevive();
+});
+
+btnKissRevive?.addEventListener('click', (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  acceptMeloniRevive();
+});
+
+btnReviveDecline?.addEventListener('click', (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  declineMeloniRevive();
+});
+
+meloniDialog?.addEventListener('cancel', (e) => {
+  e.preventDefault();
+});
 
 // Death video lifecycle state (guarantees single playback per death & clean resets)
 let deathVideoPlayedThisRun = false;
@@ -70,9 +163,12 @@ let deathVideoRunToken = 0;
 let deathVideoSafetyTimer = null;
 let deathVideoPlayCount = 0;
 let deathVideoLastError = null;
+let activeDeathVideoFinish = null;
+let deathVideoSkippedThisRun = false;
 
 function resetDeathVideo() {
   deathVideoRunToken += 1;
+  activeDeathVideoFinish = null;
   if (deathVideoSafetyTimer) {
     clearTimeout(deathVideoSafetyTimer);
     deathVideoSafetyTimer = null;
@@ -91,9 +187,25 @@ function resetDeathVideo() {
   }
 }
 
+function skipDeathVideo() {
+  if (!deathVideoDialog?.open || typeof activeDeathVideoFinish !== 'function') return false;
+  deathVideoSkippedThisRun = true;
+  const done = activeDeathVideoFinish;
+  done();
+  return true;
+}
+
 function playDeathVideoThenGameOver() {
+  const afterVideo = () => {
+    if (!engine.reviveUsed) {
+      showMeloniReviveOffer();
+    } else {
+      engine.completeGameOver();
+    }
+  };
+
   if (deathVideoPlayedThisRun) {
-    engine.completeGameOver();
+    afterVideo();
     return;
   }
   deathVideoPlayedThisRun = true;
@@ -102,7 +214,7 @@ function playDeathVideoThenGameOver() {
   const token = deathVideoRunToken;
 
   if (!deathVideoDialog || !deathVideoEl) {
-    engine.completeGameOver();
+    afterVideo();
     return;
   }
 
@@ -110,6 +222,7 @@ function playDeathVideoThenGameOver() {
   const finish = () => {
     if (finished || token !== deathVideoRunToken) return;
     finished = true;
+    activeDeathVideoFinish = null;
     if (deathVideoSafetyTimer) {
       clearTimeout(deathVideoSafetyTimer);
       deathVideoSafetyTimer = null;
@@ -125,8 +238,9 @@ function playDeathVideoThenGameOver() {
     if (deathVideoDialog.open) {
       deathVideoDialog.close();
     }
-    engine.completeGameOver();
+    afterVideo();
   };
+  activeDeathVideoFinish = finish;
 
   const onEnded = () => finish();
   const onError = () => {
@@ -181,6 +295,12 @@ function playDeathVideoThenGameOver() {
   }
 }
 
+btnSkipVideo?.addEventListener('click', (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  skipDeathVideo();
+});
+
 // Keep Esc from prematurely dismissing the cinematic death video modal
 deathVideoDialog?.addEventListener('cancel', (e) => {
   e.preventDefault();
@@ -212,7 +332,9 @@ const engine = new FlappyModiEngine(canvas, audio, {
   onStateChange(nextState, info) {
     if (nextState === 'playing' || nextState === 'start') {
       deathVideoPlayedThisRun = false;
+      deathVideoSkippedThisRun = false;
       resetDeathVideo();
+      resetMeloniReviveUI();
     }
     syncScreens(nextState, info);
   },
@@ -320,7 +442,7 @@ function persistSettings(patch) {
 
 function syncScreens(state) {
   startScreen.classList.toggle('hidden', state !== 'start');
-  hud.classList.toggle('hidden', state !== 'playing' && state !== 'paused' && state !== 'dying' && state !== 'death-video');
+  hud.classList.toggle('hidden', state !== 'playing' && state !== 'paused' && state !== 'dying' && state !== 'death-video' && state !== 'revive');
   gameoverScreen.classList.toggle('hidden', state !== 'gameover');
 
   if (state === 'playing') {
@@ -367,7 +489,7 @@ function renderLeaderboard() {
 
 function handleFlapInput() {
   audio.unlock();
-  if (settingsDialog.open || leaderboardDialog.open || pauseDialog.open || deathVideoDialog?.open) return;
+  if (settingsDialog.open || leaderboardDialog.open || pauseDialog.open || deathVideoDialog?.open || meloniDialog?.open) return;
   if (engine.state === 'playing') {
     hasFlappedOnce = true;
     tapHint.classList.add('hidden');
@@ -544,7 +666,15 @@ window.addEventListener('keydown', (e) => {
 
   if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
     e.preventDefault();
-    if (settingsDialog.open || leaderboardDialog.open || deathVideoDialog?.open) return;
+    if (deathVideoDialog?.open) {
+      if (e.code === 'Space' && !e.repeat) {
+        e.stopPropagation();
+        skipDeathVideo();
+      }
+      return;
+    }
+    if (meloniDialog?.open) return;
+    if (settingsDialog.open || leaderboardDialog.open) return;
     if (engine.state === 'playing') {
       if (!e.repeat) handleFlapInput();
     } else if (engine.state === 'start' && !e.repeat) {
@@ -559,7 +689,7 @@ window.addEventListener('keydown', (e) => {
       engine.startGame();
     }
   } else if (e.code === 'KeyP' || e.code === 'Escape') {
-    if (settingsDialog.open || leaderboardDialog.open || deathVideoDialog?.open) return;
+    if (settingsDialog.open || leaderboardDialog.open || deathVideoDialog?.open || meloniDialog?.open) return;
     if (engine.state === 'playing' || engine.state === 'paused') {
       e.preventDefault();
       engine.togglePause();
@@ -605,6 +735,12 @@ window.__FLAPPY_MODI__ = {
     modiY: Math.round(engine.modi.y),
     assetsReady: engine.assetsReady,
     audio: audio.getStatus(),
+    revive: {
+      open: Boolean(meloniDialog?.open),
+      used: Boolean(engine.reviveUsed),
+      animating: reviveAnimating,
+      invulnTimer: Number((engine.invulnTimer || 0).toFixed(2)),
+    },
     video: {
       open: Boolean(deathVideoDialog?.open),
       paused: deathVideoEl ? deathVideoEl.paused : true,
@@ -616,6 +752,7 @@ window.__FLAPPY_MODI__ = {
       controls: Boolean(deathVideoEl?.controls),
       playCount: deathVideoPlayCount,
       playedThisRun: deathVideoPlayedThisRun,
+      skippedThisRun: deathVideoSkippedThisRun,
       error: deathVideoLastError,
     },
   }),

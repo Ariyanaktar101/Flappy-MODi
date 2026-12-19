@@ -167,6 +167,65 @@
             preload="auto"
           ></video>
         </div>
+        <div class="death-video-footer">
+          <span class="skip-hint-text">PRESS SPACE TO SKIP</span>
+          <button type="button" id="btn-skip-video" class="btn-skip-video" aria-label="Skip death video">
+            Skip &raquo;
+          </button>
+        </div>
+      </dialog>
+
+      <!-- ================= MELONI LOVE REVIVE MODAL ================= -->
+      <dialog id="meloni-revive-dialog" class="meloni-revive-dialog" closedby="none" aria-labelledby="meloni-title">
+        <div class="hearts-bg" aria-hidden="true">
+          <span class="float-heart h1">❤️</span>
+          <span class="float-heart h2">💖</span>
+          <span class="float-heart h3">💕</span>
+          <span class="float-heart h4">❤️</span>
+          <span class="float-heart h5">💗</span>
+          <span class="float-heart h6">💖</span>
+        </div>
+
+        <div class="meloni-card">
+          <h1 id="meloni-title" class="meloni-title">MELONI WANTS TO REVIVE YOU ❤️</h1>
+
+          <div class="meloni-stage" id="meloni-stage">
+            <img
+              id="revive-modi-img"
+              src="./assets/characters/modi-fly.png"
+              alt="Modi"
+              class="revive-modi-img"
+            />
+            <img
+              id="revive-meloni-img"
+              src="./assets/characters/meloni.png"
+              alt="Giorgia Meloni"
+              class="revive-meloni-img"
+            />
+            <button
+              type="button"
+              id="btn-meloni-heart"
+              class="meloni-heart-btn"
+              aria-label="Click heart to kiss and revive"
+              title="Click to revive!"
+            >
+              ❤️
+            </button>
+            <div id="kiss-burst" class="kiss-burst hidden" aria-hidden="true">
+              <span class="kiss-emoji">💋</span>
+              <span class="kiss-badge">+1 LIFE • REVIVED!</span>
+            </div>
+          </div>
+
+          <div class="meloni-actions" id="meloni-actions">
+            <button type="button" id="btn-kiss-revive" class="btn-arcade btn-pink btn-kiss">
+              <span>💋 KISS TO REVIVE</span>
+            </button>
+            <button type="button" id="btn-revive-decline" class="btn-navy-pill btn-decline">
+              <span>NO THANKS</span>
+            </button>
+          </div>
+        </div>
       </dialog>
 
       <!-- ================= NATIVE PAUSE DIALOG ================= -->

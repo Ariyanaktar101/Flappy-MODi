@@ -76,6 +76,8 @@ export class FlappyModiEngine {
     this.score = 0;
     this.bestScore = 0;
     this.isNewBestThisRun = false;
+    this.reviveUsed = false;
+    this.invulnTimer = 0;
 
     this.time = 0;
     this.rafId = null;
@@ -256,6 +258,8 @@ export class FlappyModiEngine {
     this.state = 'start';
     this.score = 0;
     this.isNewBestThisRun = false;
+    this.reviveUsed = false;
+    this.invulnTimer = 0;
     this.obstacles = [];
     this.farts = [];
     this.popups = [];
@@ -278,6 +282,8 @@ export class FlappyModiEngine {
     this.state = 'playing';
     this.score = 0;
     this.isNewBestThisRun = false;
+    this.reviveUsed = false;
+    this.invulnTimer = 0;
     this.obstacles = [];
     this.farts = [];
     this.popups = [];
@@ -499,9 +505,48 @@ export class FlappyModiEngine {
     });
   }
 
+  revivePlayer() {
+    if (this.reviveUsed) return false;
+    this.reviveUsed = true;
+    this.invulnTimer = 2.2; // ~2.2 seconds of temporary collision immunity
+    this.state = 'playing';
+    this.hitStopTimer = 0;
+    this.shakeTime = 0;
+    this.popBurst = null;
+    this.deathTimer = 0;
+    this.gameOverVoicePlayed = false;
+
+    // Restore Modi to a safe center-left sky position
+    this.modi.x = this.logicalW < 520 ? Math.round(this.logicalW * 0.25) : Math.round(Math.min(280, this.logicalW * 0.27));
+    this.modi.y = Math.round(this.groundY * 0.42);
+    this.modi.vy = -120;
+    this.modi.rotation = 0;
+    this.modi.squashX = 1.15;
+    this.modi.squashY = 0.88;
+
+    // Clear nearby obstacles so Modi never insta-dies on frame 1 of revive
+    this.obstacles = this.obstacles.filter((ob) => ob.x > this.modi.x + 260);
+    this.spawnTimer = Math.max(this.spawnTimer, 1.0);
+
+    // Joyful heart/confetti celebration + floating banner
+    this._spawnConfetti(this.modi.x, this.modi.y, 26);
+    this._spawnPopup('+1 LIFE!', this.modi.x + 12, this.modi.y - 54, '#ff6aa8', 1.35);
+
+    this.audio.onReviveResume();
+    this.lastFrameTime = performance.now();
+    this.callbacks.onStateChange?.('playing', { score: this.score, bestScore: this.bestScore, revived: true });
+    return true;
+  }
+
   completeGameOver() {
-    if (this.state !== 'dying' && this.state !== 'death-video') return;
+    if (this.state !== 'dying' && this.state !== 'death-video' && this.state !== 'revive') return;
     this._finishGameOver();
+  }
+
+  setReviveState() {
+    if (this.state === 'death-video' || this.state === 'dying') {
+      this.state = 'revive';
+    }
   }
 
   _finishGameOver() {
@@ -604,8 +649,8 @@ export class FlappyModiEngine {
       return;
     }
 
-    // Dying / death-video: keep gameplay, obstacles, player, and score completely frozen
-    if (this.state === 'dying' || this.state === 'death-video') {
+    // Dying / death-video / revive: keep gameplay, obstacles, player, and score completely frozen
+    if (this.state === 'dying' || this.state === 'death-video' || this.state === 'revive') {
       return;
     }
 
@@ -642,6 +687,11 @@ export class FlappyModiEngine {
       this.modi.quipCooldown = 6.5 + Math.random() * 5.0;
       const quip = PLAY_QUIPS[Math.floor(Math.random() * PLAY_QUIPS.length)];
       this._spawnPopup(quip, this.modi.x + 28, this.modi.y - 46, '#ffffff', 0.92);
+    }
+
+    // Temporary post-revive collision immunity countdown
+    if (this.invulnTimer > 0) {
+      this.invulnTimer = Math.max(0, this.invulnTimer - dt);
     }
 
     // Ceiling clamp (don't let player hide above obstacles)
@@ -704,11 +754,11 @@ export class FlappyModiEngine {
       const topBottom = ob.topH + bobY - 4;
       const botTop = ob.bottomY + bobY + 4;
 
-      if (hb.right > topLeft && hb.left < topRight && hb.top < topBottom) {
+      if (this.invulnTimer <= 0 && hb.right > topLeft && hb.left < topRight && hb.top < topBottom) {
         this._triggerCollision(Math.min(topRight, hb.right), topBottom);
         return;
       }
-      if (hb.right > botLeft && hb.left < botRight && hb.bottom > botTop) {
+      if (this.invulnTimer <= 0 && hb.right > botLeft && hb.left < botRight && hb.bottom > botTop) {
         this._triggerCollision(Math.min(botRight, hb.right), botTop);
         return;
       }
@@ -718,10 +768,14 @@ export class FlappyModiEngine {
       }
     }
 
-    // Ground collision
+    // Ground collision (during temporary immunity, bounce safely off grass instead of dying!)
     if (hb.bottom >= this.groundY) {
       this.modi.y = this.groundY - 22;
-      this._triggerCollision(this.modi.x, this.groundY - 8);
+      if (this.invulnTimer > 0) {
+        this.modi.vy = -360;
+      } else {
+        this._triggerCollision(this.modi.x, this.groundY - 8);
+      }
     }
   }
 
@@ -1067,6 +1121,20 @@ export class FlappyModiEngine {
 
     ctx.save();
     ctx.translate(this.modi.x, this.modi.y);
+    // Shimmering pink-gold heart shield halo during post-revive immunity
+    if (this.invulnTimer > 0) {
+      const pulse = 0.85 + Math.sin(this.time * 16) * 0.15;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255, 93, 158, 0.9)';
+      ctx.fillStyle = 'rgba(255, 160, 200, 0.22)';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(0, 0, 56 * pulse, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+      ctx.globalAlpha = Math.sin(this.time * 22) > 0 ? 1.0 : 0.65;
+    }
     ctx.rotate(this.modi.rotation);
 
     const baseScale = this.state === 'start' ? 1.38 : 1.0;
