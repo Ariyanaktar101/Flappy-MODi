@@ -46,6 +46,7 @@ export class AudioManager {
     this.activePassVoiceKey = null;
     this.nextPassVoiceAllowedAt = 0;
     this.passVoicePlayCount = 0;
+    this.passVoiceRawPromise = this._prefetchPassVoiceBytes();
 
     // Dedicated death sound state (prevents overlapping / duplicate playback)
     this.activeDeathSource = null;
@@ -113,6 +114,20 @@ export class AudioManager {
       this.sfxErrors.push(String(err?.message || err));
       console.warn('[FlappyModi Audio] Failed to create death audio element:', err);
     }
+  }
+
+  _prefetchPassVoiceBytes() {
+    return Promise.all(
+      SOUND_FILES.passVoices.map(async (item) => {
+        try {
+          const res = await fetch(item.url);
+          if (!res.ok) return null;
+          return { key: item.key, bytes: await res.arrayBuffer() };
+        } catch {
+          return null;
+        }
+      }),
+    );
   }
 
   _getEffectiveBgmVolume() {
@@ -274,12 +289,24 @@ export class AudioManager {
       decodeUrl(SOUND_FILES.highscore, 'highscore'),
       decodeUrl(SOUND_FILES.gameOver, 'game-over'),
       decodeUrl(SOUND_FILES.kiss, 'kiss-revive'),
-      Promise.all(
-        SOUND_FILES.passVoices.map(async (item) => {
-          const buffer = await decodeUrl(item.url, item.key);
-          return buffer ? { key: item.key, buffer } : null;
-        }),
-      ),
+      (async () => {
+        const prefetched = await this.passVoiceRawPromise;
+        return Promise.all(
+          SOUND_FILES.passVoices.map(async (item, idx) => {
+            try {
+              const raw = prefetched?.[idx]?.bytes;
+              if (raw && this.ctx) {
+                const buffer = await this.ctx.decodeAudioData(raw.slice(0));
+                return buffer ? { key: item.key, buffer } : null;
+              }
+            } catch {
+              // Fallback to fresh fetch below
+            }
+            const buffer = await decodeUrl(item.url, item.key);
+            return buffer ? { key: item.key, buffer } : null;
+          }),
+        );
+      })(),
     ]);
 
     this.buffers.farts = farts.filter(Boolean);
@@ -687,13 +714,14 @@ export class AudioManager {
     const now = performance.now();
     if (!force) {
       if (now < this.nextPassVoiceAllowedAt) return false;
-      // ~30% chance (within 25-35% target) per successfully passed obstacle
-      if (Math.random() > 0.3) return false;
+      // Guarantee first pillar cross in a run plays a voice, then ~35% chance on later pillars
+      const isFirstThisRun = this.nextPassVoiceAllowedAt === 0;
+      if (!isFirstThisRun && Math.random() > 0.35) return false;
     }
 
     const pick = list[Math.floor(Math.random() * list.length)];
-    // Volume ~70% (within 65-75% target), respecting sfxVolume & mute
-    const src = this._playBuffer(pick.buffer, 0.7 * this.settings.sfxVolume, 1.0);
+    // Volume ~75% of SFX boosted through masterGain so it cuts cleanly over BGM
+    const src = this._playBuffer(pick.buffer, 0.75 * this.settings.sfxVolume, 1.0);
     if (!src) return false;
 
     this.activePassVoiceSource = src;
