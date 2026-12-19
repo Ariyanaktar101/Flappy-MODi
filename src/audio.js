@@ -42,9 +42,15 @@ export class AudioManager {
     this.deathPlayedThisRun = false;
     this.deathPlayCount = 0;
     this.isDeathPlaying = false;
-    // Allow death sound 2x boost cleanly without harsh clipping via Web Audio limiter
-    this.deathGainMultiplier = 2.0;
+    // +200% extra boost (3.0x total gain) safely shaped by a master soft limiter
+    this.globalBoostMultiplier = 3.0;
+    this.deathGainMultiplier = 3.0;
     this.deathCompressor = null;
+    this.masterLimiter = null;
+    this.bgmMediaSource = null;
+    this.bgmGainNode = null;
+    this.videoMediaSource = null;
+    this.videoGainNode = null;
     this.deathToken = 0;
     this.deathSafetyTimer = null;
     this._onDeathEndCallback = null;
@@ -112,12 +118,23 @@ export class AudioManager {
 
   _syncVolumes() {
     const muted = Boolean(this.settings.muted);
+    const boost = this.globalBoostMultiplier;
     if (this.masterGain && this.ctx) {
-      this.masterGain.gain.setTargetAtTime(muted ? 0 : 1, this.ctx.currentTime, 0.02);
+      this.masterGain.gain.setTargetAtTime(muted ? 0 : boost, this.ctx.currentTime, 0.02);
+    }
+    if (this.bgmGainNode && this.ctx) {
+      const bgmLevel = muted || !this.settings.bgmEnabled ? 0 : this.settings.bgmVolume * boost;
+      this.bgmGainNode.gain.setTargetAtTime(bgmLevel, this.ctx.currentTime, 0.02);
+    }
+    if (this.videoGainNode && this.ctx) {
+      this.videoGainNode.gain.setTargetAtTime(muted ? 0 : boost, this.ctx.currentTime, 0.02);
     }
     if (this.bgmEl) {
       this.bgmEl.muted = muted;
-      this.bgmEl.volume = this._getEffectiveBgmVolume();
+      // Keep element volume at 1.0 when Web Audio boost node is connected so gain hits true 3.0x
+      this.bgmEl.volume = this.bgmGainNode
+        ? (muted || !this.settings.bgmEnabled ? 0 : 1)
+        : this._getEffectiveBgmVolume();
     }
     if (this.deathAudioEl) {
       this.deathAudioEl.muted = muted;
@@ -153,18 +170,41 @@ export class AudioManager {
         const AC = window.AudioContext || window.webkitAudioContext;
         if (AC) {
           this.ctx = new AC();
-          this.masterGain = this.ctx.createGain();
-          this.masterGain.gain.value = this.settings.muted ? 0 : 1;
-          this.masterGain.connect(this.ctx.destination);
+          // Final soft limiter before speakers so +200% boost (3.0x) is huge & loud without nasty clipping
+          this.masterLimiter = this.ctx.createDynamicsCompressor();
+          this.masterLimiter.threshold.value = -4;
+          this.masterLimiter.knee.value = 10;
+          this.masterLimiter.ratio.value = 12;
+          this.masterLimiter.attack.value = 0.002;
+          this.masterLimiter.release.value = 0.14;
+          this.masterLimiter.connect(this.ctx.destination);
 
-          // Soft limiter so 2x-boosted death sound hits huge & loud without harsh clipping
+          this.masterGain = this.ctx.createGain();
+          this.masterGain.gain.value = this.settings.muted ? 0 : this.globalBoostMultiplier;
+          this.masterGain.connect(this.masterLimiter);
+
+          // Dedicated death compressor feeding masterLimiter directly (clean punchy 3.0x+ boost)
           this.deathCompressor = this.ctx.createDynamicsCompressor();
-          this.deathCompressor.threshold.value = -6;
-          this.deathCompressor.knee.value = 12;
-          this.deathCompressor.ratio.value = 8;
-          this.deathCompressor.attack.value = 0.003;
+          this.deathCompressor.threshold.value = -3;
+          this.deathCompressor.knee.value = 8;
+          this.deathCompressor.ratio.value = 10;
+          this.deathCompressor.attack.value = 0.002;
           this.deathCompressor.release.value = 0.12;
-          this.deathCompressor.connect(this.masterGain);
+          this.deathCompressor.connect(this.masterLimiter);
+
+          // Route HTML5 <audio> BGM through Web Audio GainNode to break past the 1.0 volume cap (+200% boost!)
+          if (this.bgmEl && !this.bgmMediaSource && typeof this.ctx.createMediaElementSource === 'function') {
+            try {
+              this.bgmMediaSource = this.ctx.createMediaElementSource(this.bgmEl);
+              this.bgmGainNode = this.ctx.createGain();
+              const initBgm = this.settings.muted || !this.settings.bgmEnabled ? 0 : this.settings.bgmVolume * this.globalBoostMultiplier;
+              this.bgmGainNode.gain.value = initBgm;
+              this.bgmMediaSource.connect(this.bgmGainNode);
+              this.bgmGainNode.connect(this.masterLimiter);
+            } catch (err) {
+              console.warn('[FlappyModi Audio] BGM MediaElement boost unavailable:', err);
+            }
+          }
         }
       }
       if (this.ctx && this.ctx.state === 'suspended') {
@@ -179,6 +219,19 @@ export class AudioManager {
     } catch (err) {
       console.warn('[FlappyModi Audio] unlock failed:', err);
       return false;
+    }
+  }
+
+  attachVideoBoost(videoEl) {
+    if (!videoEl || !this.ctx || this.videoMediaSource || typeof this.ctx.createMediaElementSource !== 'function') return;
+    try {
+      this.videoMediaSource = this.ctx.createMediaElementSource(videoEl);
+      this.videoGainNode = this.ctx.createGain();
+      this.videoGainNode.gain.value = this.settings.muted ? 0 : this.globalBoostMultiplier;
+      this.videoMediaSource.connect(this.videoGainNode);
+      this.videoGainNode.connect(this.masterLimiter || this.ctx.destination);
+    } catch (err) {
+      console.warn('[FlappyModi Audio] Video boost unavailable:', err);
     }
   }
 
@@ -405,9 +458,10 @@ export class AudioManager {
         const src = this.ctx.createBufferSource();
         src.buffer = this.buffers.death;
         const gain = this.ctx.createGain();
-        gain.gain.value = Math.max(0, Math.min(2.5, this.settings.sfxVolume * this.deathGainMultiplier));
+        // Death hit gets full +200% extra boost (3.0x * 1.25 punch) into limiter directly
+        gain.gain.value = Math.max(0, Math.min(4.0, this.settings.sfxVolume * this.deathGainMultiplier * 1.25));
         src.connect(gain);
-        gain.connect(this.deathCompressor || this.masterGain);
+        gain.connect(this.deathCompressor || this.masterLimiter || this.masterGain);
         this.activeDeathSource = src;
         src.onended = () => {
           if (this.activeDeathSource === src) {
@@ -695,7 +749,10 @@ export class AudioManager {
       deathPlayCount: this.deathPlayCount,
       deathPlayedThisRun: this.deathPlayedThisRun,
       isDeathPlaying: this.isDeathPlaying,
+      globalBoostMultiplier: this.globalBoostMultiplier,
       deathGainBoost: this.deathGainMultiplier,
+      bgmBoostNodeGain: this.bgmGainNode ? Number(this.bgmGainNode.gain.value.toFixed(2)) : null,
+      videoBoostNodeGain: this.videoGainNode ? Number(this.videoGainNode.gain.value.toFixed(2)) : null,
       fartsVolume: Number(this.settings.fartsVolume),
       sfxVolume: Number(this.settings.sfxVolume),
       sfxErrors: [...this.sfxErrors],

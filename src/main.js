@@ -165,6 +165,30 @@ let deathVideoPlayCount = 0;
 let deathVideoLastError = null;
 let activeDeathVideoFinish = null;
 let deathVideoSkippedThisRun = false;
+let deathVideoBlobUrl = null;
+let deathVideoPreloaded = false;
+let deathVideoStartDelayMs = null;
+
+// Eagerly preload & fully buffer death-video.mp4 into memory before gameplay begins
+// so playback starts instantly with zero network/buffer delay after death audio ends!
+async function preloadDeathVideo() {
+  if (!deathVideoEl || deathVideoPreloaded) return;
+  deathVideoPreloaded = true;
+  try {
+    const res = await fetch('/assets/video/death-video.mp4', { cache: 'force-cache' });
+    if (!res.ok) return;
+    const blob = await res.blob();
+    if (!blob || blob.size === 0) return;
+    deathVideoBlobUrl = URL.createObjectURL(blob);
+    deathVideoEl.src = deathVideoBlobUrl;
+    deathVideoEl.load();
+  } catch {
+    // Graceful fallback: keep the original /assets/video/death-video.mp4 src attribute
+  }
+}
+
+// Kick off full in-memory video buffering immediately on boot (never reloads after death!)
+preloadDeathVideo();
 
 function resetDeathVideo() {
   deathVideoRunToken += 1;
@@ -175,8 +199,8 @@ function resetDeathVideo() {
   }
   if (deathVideoEl) {
     try {
-      deathVideoEl.pause();
-      deathVideoEl.currentTime = 0;
+      if (!deathVideoEl.paused) deathVideoEl.pause();
+      if (deathVideoEl.currentTime > 0) deathVideoEl.currentTime = 0;
       deathVideoEl.loop = false;
     } catch {
       // Ignore media reset errors before load
@@ -252,14 +276,26 @@ function playDeathVideoThenGameOver() {
   deathVideoEl.loop = false;
   deathVideoEl.muted = Boolean(settings.muted);
   deathVideoEl.volume = 1.0;
+  // Route death video audio through the +200% Web Audio limiter boost (attached once)
+  audio.attachVideoBoost(deathVideoEl);
+  // Avoid unnecessary seek stall if video is already primed at 0
   try {
-    deathVideoEl.currentTime = 0;
+    if (deathVideoEl.currentTime > 0.01) deathVideoEl.currentTime = 0;
   } catch {
     // Ignore if not yet seekable
   }
 
   deathVideoEl.addEventListener('ended', onEnded, { once: true });
   deathVideoEl.addEventListener('error', onError, { once: true });
+
+  const openRequestedAt = performance.now();
+  const markStarted = () => {
+    if (deathVideoStartDelayMs === null) {
+      deathVideoStartDelayMs = Math.round(performance.now() - openRequestedAt);
+    }
+  };
+  deathVideoStartDelayMs = null;
+  deathVideoEl.addEventListener('playing', markStarted, { once: true });
 
   if (!deathVideoDialog.open) {
     deathVideoDialog.showModal();
@@ -748,6 +784,8 @@ window.__FLAPPY_MODI__ = {
       duration: deathVideoEl && Number.isFinite(deathVideoEl.duration) ? Number(deathVideoEl.duration.toFixed(3)) : 0,
       readyState: deathVideoEl ? deathVideoEl.readyState : 0,
       src: deathVideoEl?.getAttribute('src') || null,
+      inMemoryBlob: Boolean(deathVideoBlobUrl),
+      startDelayMs: deathVideoStartDelayMs,
       loop: Boolean(deathVideoEl?.loop),
       controls: Boolean(deathVideoEl?.controls),
       playCount: deathVideoPlayCount,
